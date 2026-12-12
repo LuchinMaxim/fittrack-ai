@@ -1,0 +1,51 @@
+"""Adapter around a pre-trained Hugging Face text classifier."""
+
+from __future__ import annotations
+
+import os
+import re
+from typing import Any
+
+
+DEFAULT_MODEL = "blanchefort/rubert-base-cased-sentiment"
+
+
+class NoteAnalyzer:
+    """Lazy model wrapper with a local fallback for development and tests."""
+
+    def __init__(self, model_name: str | None = None, classifier: Any = None, load_model: bool = True) -> None:
+        self.model_name = model_name or os.getenv("FITTRACK_MODEL", DEFAULT_MODEL)
+        self._classifier = classifier
+        self._load_model = load_model
+        self._model_unavailable = False
+
+    def _load(self) -> Any:
+        if self._classifier is not None or self._model_unavailable:
+            return self._classifier
+        if not self._load_model:
+            self._model_unavailable = True
+            return None
+        try:
+            from transformers import pipeline
+        except ImportError:
+            return None
+        try:
+            self._classifier = pipeline("sentiment-analysis", model=self.model_name)
+        except Exception:
+            # A cloud instance may start before model weights can be downloaded.
+            # Keep the rest of the application available and use the fallback.
+            self._classifier = None
+            self._model_unavailable = True
+        return self._classifier
+
+    def analyze(self, text: str) -> dict[str, str | float]:
+        if not text or not text.strip():
+            raise ValueError("text must not be empty")
+        classifier = self._load()
+        if classifier is not None:
+            result = classifier(text[:2000])[0]
+            return {"label": str(result["label"]), "score": round(float(result["score"]), 4), "source": "huggingface", "model_name": self.model_name}
+        lowered = text.lower()
+        negative = bool(re.search(r"тяжел|боль|устал|плохо|разочар|pain|tired|bad", lowered))
+        label = "NEGATIVE" if negative else "POSITIVE"
+        return {"label": label, "score": 0.55, "source": "fallback", "model_name": self.model_name}
