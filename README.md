@@ -51,6 +51,10 @@ docker build -t fittrack-ai .
 docker run --rm -p 8000:8000 fittrack-ai
 ```
 
+## Render API
+
+The repository includes `render.yaml`. In Render, choose **New > Blueprint**, connect `LuchinMaxim/fittrack-ai`, select the `main` branch, and apply the blueprint. Render will create `fittrack-ai-api` and provide a URL ending in `onrender.com`. The API documentation will be at `/docs` and the health check at `/health`.
+
 ## Structure
 
 ```text
