@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from .database import TrainingRepository
 from .model_service import NoteAnalyzer
 from .schemas import NoteAnalysis, NoteRequest, Statistics, Training, TrainingCreate
+from .analytics import exercise_summary, training_advice, weekly_volume
 
 def create_app(
     training_repository: TrainingRepository | None = None,
@@ -42,6 +43,11 @@ def create_app(
     @application.post("/analyze-note", response_model=NoteAnalysis)
     def analyze_note(request: NoteRequest) -> dict[str, str | float]:
         return analyzer.analyze(request.text)
+
+    @application.get('/analytics')
+    def get_analytics() -> dict:
+        items = repository.list()
+        return {'weekly_volume': weekly_volume(items), 'exercises': exercise_summary(items), 'observations': training_advice(items)}
 
     return application
 

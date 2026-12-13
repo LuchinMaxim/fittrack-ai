@@ -1,5 +1,19 @@
 # FitTrack AI
 
+## Обновлённая версия
+
+Web: https://fittrack-ai-6c7ekxfbwetyiarrkanclg.streamlit.app/
+
+API: https://fittrack-ai-api.onrender.com/docs
+
+Инструкция и результаты проверки: [docs/review_and_testing.md](docs/review_and_testing.md).
+
+Дневник поддерживает демоданные, фильтры, CSV-экспорт и восстановление, удаление, недельные графики, самочувствие, прогресс по упражнениям и оценку 1ПМ. Одна запись — одно упражнение с одинаковым весом. Web-сессии имеют отдельные временные SQLite-базы. Сохраняйте CSV перед закрытием сессии.
+
+В новой версии используется компактная готовая модель `cointegrated/rubert-tiny-sentiment-balanced`, локально проверенная реальным инференсом. Для Render задайте `FITTRACK_MODEL=cointegrated/rubert-tiny-sentiment-balanced` и `FITTRACK_LOAD_MODEL=true`. Старые инструкции ниже о выключенной большой модели относятся к предыдущему прототипу. Если веса недоступны, API явно возвращает `source=fallback`, `model_name=keyword-heuristic`, `score=null`.
+
+Тестирование: `python -m pytest -q`. Тесты интерфейса выполняются через Streamlit AppTest и не скачивают веса модели. Отдельный ML-запуск: `python -m examples.model_demo`.
+
 FitTrack AI is a small training log and analysis service. It stores workout records, calculates training volume, shows progress over time, and analyses a user's post-workout note with a pre-trained Russian text classifier.
 
 The project is intentionally split into a Streamlit web interface and a FastAPI service. Both use the same application layer, so the API can be tested and deployed independently of the interface.

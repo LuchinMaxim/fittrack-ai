@@ -2,10 +2,11 @@
 
 from datetime import date
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class TrainingCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, allow_inf_nan=False)
     date: date
     exercise: str = Field(min_length=1, max_length=120)
     sets: int = Field(ge=0, le=100)
@@ -22,12 +23,13 @@ class Training(TrainingCreate):
 
 
 class NoteRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
     text: str = Field(min_length=1, max_length=2000)
 
 
 class NoteAnalysis(BaseModel):
     label: str
-    score: float
+    score: float | None
     source: str
     model_name: str
 

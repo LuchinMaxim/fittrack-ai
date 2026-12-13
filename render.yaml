@@ -12,8 +12,8 @@ services:
       - key: PYTHON_VERSION
         value: 3.11.9
       - key: FITTRACK_MODEL
-        value: blanchefort/rubert-base-cased-sentiment
+        value: cointegrated/rubert-tiny-sentiment-balanced
       - key: FITTRACK_MODEL_TIMEOUT
         value: "10"
       - key: FITTRACK_LOAD_MODEL
-        value: "false"
+        value: "true"

@@ -66,17 +66,30 @@ class TrainingRepository:
             connection.commit()
         return self._to_schema(row)
 
-    def list(self, limit: int = 100) -> list[Training]:
+    def list(self, limit: int = 10000, exercise: str | None = None) -> list[Training]:
         with self._connect() as connection:
-            rows = connection.execute(
-                "SELECT * FROM trainings ORDER BY workout_date DESC, id DESC LIMIT ?", (limit,)
-            ).fetchall()
+            if exercise:
+                rows = connection.execute(
+                    "SELECT * FROM trainings WHERE exercise = ? ORDER BY workout_date DESC, id DESC LIMIT ?",
+                    (exercise, limit),
+                ).fetchall()
+            else:
+                rows = connection.execute(
+                    "SELECT * FROM trainings ORDER BY workout_date DESC, id DESC LIMIT ?", (limit,)
+                ).fetchall()
         return [self._to_schema(row) for row in rows]
 
     def statistics(self) -> dict[str, float | int]:
-        items = self.list()
+        with self._connect() as connection:
+            row = connection.execute("SELECT COUNT(*) AS count, COALESCE(SUM(sets * repetitions * weight_kg), 0) AS volume, COALESCE(AVG(mood), 0) AS mood FROM trainings").fetchone()
         return {
-            "training_count": len(items),
-            "total_volume_kg": round(sum(item.volume_kg for item in items), 2),
-            "average_mood": round(sum(item.mood for item in items) / len(items), 2) if items else 0.0,
+            "training_count": row['count'],
+            "total_volume_kg": round(row['volume'], 2),
+            "average_mood": round(row['mood'], 2),
         }
+
+    def delete(self, identifier: int) -> bool:
+        with self._connect() as connection:
+            cursor = connection.execute("DELETE FROM trainings WHERE id = ?", (identifier,))
+            connection.commit()
+            return cursor.rowcount > 0

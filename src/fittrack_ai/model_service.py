@@ -1,62 +1,52 @@
-"""Adapter around a pre-trained Hugging Face text classifier."""
-
-from __future__ import annotations
-
+"""Compact pre-trained Russian sentiment classifier."""
 import os
 import re
-from concurrent.futures import ThreadPoolExecutor, TimeoutError
-from typing import Any
+import logging
+from threading import Lock
 
-
-DEFAULT_MODEL = "blanchefort/rubert-base-cased-sentiment"
-
+DEFAULT_MODEL = 'cointegrated/rubert-tiny-sentiment-balanced'
 
 class NoteAnalyzer:
-    """Lazy model wrapper with a local fallback for development and tests."""
-
-    def __init__(self, model_name: str | None = None, classifier: Any = None, load_model: bool | None = None) -> None:
-        self.model_name = model_name or os.getenv("FITTRACK_MODEL", DEFAULT_MODEL)
+    def __init__(self, model_name=None, classifier=None, load_model=None):
+        self.model_name = model_name or os.getenv('FITTRACK_MODEL', DEFAULT_MODEL)
         self._classifier = classifier
-        if load_model is None:
-            load_model = os.getenv("FITTRACK_LOAD_MODEL", "true").lower() in {"1", "true", "yes"}
-        self._load_model = load_model
-        self._model_unavailable = False
+        self._enabled = load_model if load_model is not None else os.getenv('FITTRACK_LOAD_MODEL', 'true').lower() in {'true', '1', 'yes'}
+        self._unavailable = False
+        self._lock = Lock()
 
-    def _load(self) -> Any:
-        if self._classifier is not None or self._model_unavailable:
+    def _load(self):
+        if self._classifier is not None or self._unavailable or not self._enabled:
             return self._classifier
-        if not self._load_model:
-            self._model_unavailable = True
-            return None
-        try:
-            from transformers import pipeline
-        except ImportError:
-            self._model_unavailable = True
-            return None
-        try:
-            # Do not let a cold cloud instance hang while it waits for model weights.
-            timeout = float(os.getenv("FITTRACK_MODEL_TIMEOUT", "15"))
-            executor = ThreadPoolExecutor(max_workers=1)
-            future = executor.submit(pipeline, "sentiment-analysis", model=self.model_name)
+        with self._lock:
+            if self._classifier is not None or self._unavailable:
+                return self._classifier
             try:
-                self._classifier = future.result(timeout=timeout)
-            finally:
-                executor.shutdown(wait=False, cancel_futures=True)
-        except (Exception, TimeoutError):
-            # A cloud instance may start before model weights can be downloaded.
-            # Keep the rest of the application available and use the fallback.
-            self._classifier = None
-            self._model_unavailable = True
+                import torch
+                from transformers import AutoModelForSequenceClassification, AutoTokenizer
+                torch.set_num_threads(1)
+                tokenizer = AutoTokenizer.from_pretrained(self.model_name)
+                model = AutoModelForSequenceClassification.from_pretrained(self.model_name)
+                model.eval()
+                def classify(text):
+                    with torch.inference_mode():
+                        inputs = tokenizer(text, return_tensors='pt', truncation=True, max_length=512)
+                        scores = torch.sigmoid(model(**inputs).logits)[0]
+                        index = int(scores.argmax())
+                    return [{'label': model.config.id2label[index].upper(), 'score': float(scores[index])}]
+                self._classifier = classify
+            except Exception:
+                logging.getLogger(__name__).exception('Pre-trained model unavailable')
+                self._unavailable = True
         return self._classifier
 
-    def analyze(self, text: str) -> dict[str, str | float]:
-        if not text or not text.strip():
-            raise ValueError("text must not be empty")
+    def analyze(self, text):
+        if not text.strip() or len(text) > 2000:
+            raise ValueError('text must contain 1-2000 characters')
         classifier = self._load()
         if classifier is not None:
-            result = classifier(text[:2000])[0]
-            return {"label": str(result["label"]), "score": round(float(result["score"]), 4), "source": "huggingface", "model_name": self.model_name}
-        lowered = text.lower()
-        negative = bool(re.search(r"тяжел|боль|устал|плохо|разочар|pain|tired|bad", lowered))
-        label = "NEGATIVE" if negative else "POSITIVE"
-        return {"label": label, "score": 0.55, "source": "fallback", "model_name": self.model_name}
+            result = classifier(text)[0]
+            return {'label': str(result['label']).upper(), 'score': round(float(result['score']), 4), 'source': 'huggingface', 'model_name': self.model_name}
+        negative = bool(re.search(r'тяжел|тяжёл|боль|устал|плохо|разочар|pain|tired|bad', text.lower()))
+        positive = bool(re.search(r'хорош|отлич|доволен|рад|good|great', text.lower()))
+        label = 'NEUTRAL' if negative == positive else ('NEGATIVE' if negative else 'POSITIVE')
+        return {'label': label, 'score': None, 'source': 'fallback', 'model_name': 'keyword-heuristic'}

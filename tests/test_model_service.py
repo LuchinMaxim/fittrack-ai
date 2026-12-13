@@ -5,7 +5,8 @@ def test_fallback_analyzer_returns_structured_result():
     result = NoteAnalyzer(model_name="test-model", load_model=False).analyze("Было тяжело и я устал")
     assert result["label"] == "NEGATIVE"
     assert result["source"] == "fallback"
-    assert result["model_name"] == "test-model"
+    assert result["model_name"] == "keyword-heuristic"
+    assert result["score"] is None
 
 
 def test_analyzer_uses_injected_classifier():

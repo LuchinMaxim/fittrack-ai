@@ -1,5 +1,9 @@
 # Развертывание
 
+## Актуальная настройка модели
+
+В новом релизе используется `FITTRACK_MODEL=cointegrated/rubert-tiny-sentiment-balanced` и `FITTRACK_LOAD_MODEL=true`. Проверьте эти значения в Render Environment: ручной deploy кода не всегда изменяет переменные ранее созданного сервиса. Ниже описание отключения большой модели относится к предыдущей версии. После deploy проверяйте `/analyze-note`: успешный ML-ответ содержит `source: huggingface`. Fallback не считается выполнением требования о предварительно обученной модели.
+
 ## Быстрая проверка API в Docker
 
 ```powershell
