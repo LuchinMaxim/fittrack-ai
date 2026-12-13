@@ -19,6 +19,14 @@ def create_app(
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
+    @application.get("/")
+    def root() -> dict[str, str]:
+        return {
+            "service": "FitTrack AI API",
+            "docs": "/docs",
+            "health": "/health",
+        }
+
     @application.post("/trainings", response_model=Training, status_code=201)
     def create_training(training: TrainingCreate) -> Training:
         return repository.add(training)

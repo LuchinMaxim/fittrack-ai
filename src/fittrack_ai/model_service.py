@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor, TimeoutError
 from typing import Any
 
 
@@ -28,10 +29,18 @@ class NoteAnalyzer:
         try:
             from transformers import pipeline
         except ImportError:
+            self._model_unavailable = True
             return None
         try:
-            self._classifier = pipeline("sentiment-analysis", model=self.model_name)
-        except Exception:
+            # Do not let a cold cloud instance hang while it waits for model weights.
+            timeout = float(os.getenv("FITTRACK_MODEL_TIMEOUT", "15"))
+            executor = ThreadPoolExecutor(max_workers=1)
+            future = executor.submit(pipeline, "sentiment-analysis", model=self.model_name)
+            try:
+                self._classifier = future.result(timeout=timeout)
+            finally:
+                executor.shutdown(wait=False, cancel_futures=True)
+        except (Exception, TimeoutError):
             # A cloud instance may start before model weights can be downloaded.
             # Keep the rest of the application available and use the fallback.
             self._classifier = None
