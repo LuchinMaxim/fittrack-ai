@@ -14,9 +14,11 @@ DEFAULT_MODEL = "blanchefort/rubert-base-cased-sentiment"
 class NoteAnalyzer:
     """Lazy model wrapper with a local fallback for development and tests."""
 
-    def __init__(self, model_name: str | None = None, classifier: Any = None, load_model: bool = True) -> None:
+    def __init__(self, model_name: str | None = None, classifier: Any = None, load_model: bool | None = None) -> None:
         self.model_name = model_name or os.getenv("FITTRACK_MODEL", DEFAULT_MODEL)
         self._classifier = classifier
+        if load_model is None:
+            load_model = os.getenv("FITTRACK_LOAD_MODEL", "true").lower() in {"1", "true", "yes"}
         self._load_model = load_model
         self._model_unavailable = False
 

@@ -15,3 +15,5 @@ services:
         value: blanchefort/rubert-base-cased-sentiment
       - key: FITTRACK_MODEL_TIMEOUT
         value: "10"
+      - key: FITTRACK_LOAD_MODEL
+        value: "false"

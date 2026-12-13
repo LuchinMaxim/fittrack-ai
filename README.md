@@ -17,6 +17,8 @@ This repository contains the first working version of the course project:
 
 The model is loaded on the first note-analysis request. Set `FITTRACK_MODEL` to replace the default model. If `transformers` or model weights are unavailable, the application returns a clearly marked rule-based fallback so that the rest of the system remains usable during development.
 
+For the free Render instance, `FITTRACK_LOAD_MODEL=false` is configured to avoid exceeding the container memory limit. The Hugging Face model remains available for local runs and larger cloud instances by setting this variable to `true`.
+
 ## Local launch
 
 ```powershell
