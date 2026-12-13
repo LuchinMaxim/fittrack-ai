@@ -9,3 +9,4 @@ fittrack.db
 .DS_Store
 data/
 .env
+.build/

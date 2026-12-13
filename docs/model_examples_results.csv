@@ -1,0 +1,7 @@
+﻿text,label,score,source,expected,correct
+"Отличная тренировка, я доволен результатом!",positive,0.9105,huggingface,positive,True
+"Всё плохо, я очень разочарован",negative,0.8702,huggingface,negative,True
+Выполнил три подхода приседаний по восемь повторений,neutral,0.9534,huggingface,neutral,True
+"Прекрасное занятие, чувствую радость",positive,0.9816,huggingface,positive,True
+"Ужасная тренировка, больше не хочу так заниматься",negative,0.9597,huggingface,negative,True
+Сегодня тренировка состоялась в 18 часов,neutral,0.9702,huggingface,neutral,True
