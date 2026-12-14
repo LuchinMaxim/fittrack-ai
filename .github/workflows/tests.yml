@@ -17,10 +17,17 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install dependencies
-        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+        run: bash tools/render_build.sh
       - name: Lint
         run: flake8 src tests app.py --count --select=E9,F63,F7,F82 --show-source --statistics
       - name: Run tests
         run: pytest -q
         env:
           FITTRACK_LOAD_MODEL: "false"
+      - name: Verify real pretrained CPU inference
+        env:
+          FITTRACK_LOAD_MODEL: "true"
+          OMP_NUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+        run: |
+          python -c "from src.fittrack_ai.model_service import NoteAnalyzer; result = NoteAnalyzer().analyze('Отличная тренировка, я доволен'); print(result); assert result['source'] == 'huggingface', 'Real pretrained inference is required'"

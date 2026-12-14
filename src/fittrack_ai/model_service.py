@@ -26,6 +26,13 @@ class NoteAnalyzer:
     def _stage(self, name):
         self._phase = name
         logging.getLogger(__name__).warning('ML_STAGE model=%s phase=%s', self.model_name, name)
+        # Linux ru_maxrss is reported in KiB; this is a peak, not current usage.
+        if os.name == 'posix':
+            import resource
+            import sys
+            peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+            scale = 1024 * 1024 if sys.platform == 'darwin' else 1024
+            logging.getLogger(__name__).warning('ML_MEMORY phase=%s peak_rss_mb=%.1f', name, peak / scale)
 
     def _load(self):
         if self._classifier is not None or self._unavailable or not self._enabled:
@@ -37,6 +44,7 @@ class NoteAnalyzer:
                 started = time.monotonic()
                 self._stage('importing_runtime')
                 import torch
+                logging.getLogger(__name__).warning('ML_RUNTIME torch=%s cuda=%s', torch.__version__, torch.version.cuda)
                 from transformers import AutoModelForSequenceClassification, AutoTokenizer
                 torch.set_num_threads(1)
                 self._stage('loading_tokenizer')
