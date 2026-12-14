@@ -3,6 +3,8 @@ from pathlib import Path
 from copy import deepcopy
 import hashlib
 import textwrap
+import json
+import ast
 from docx import Document
 from docx.shared import Pt, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -11,6 +13,8 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 
 ROOT = Path(__file__).resolve().parents[1]
+cloud = json.loads((ROOT / 'docs/cloud_verification.json').read_text(encoding='utf-8'))
+assert all(row['response']['source'] == 'huggingface' for row in cloud['examples'])
 doc = Document(ROOT / '.build/reference.docx')
 body = doc.element.body
 # Preserve the real cover, logo/table, styles and section geometry of the supplied template.
@@ -36,7 +40,7 @@ for p in doc.paragraphs:
     p.paragraph_format.line_spacing = 1
     for run in p.runs:
         run.font.size = Pt(12 if p.text.strip() else 5)
-for style_name in ['Normal', 'Default', 'Heading 1', 'Heading 2', 'Title']:
+for style_name in ['Normal', 'Default', 'Heading 1', 'Heading 2', 'Heading 3', 'Title']:
     if style_name not in doc.styles:
         doc.styles.add_style(style_name, WD_STYLE_TYPE.PARAGRAPH)
     style = doc.styles[style_name]
@@ -90,7 +94,7 @@ p('Базовые альтернативы — бумажный дневник �
 h('1.2 Обзор предварительно обученных моделей', 2)
 p('Рассматривалась большая модель blanchefort/rubert-base-cased-sentiment и компактная cointegrated/rubert-tiny-sentiment-balanced. Большая модель в облачном прототипе сопровождалась долгой загрузкой; точная причина ошибки контейнера без его логов не установлена. Компактная модель выбрана для снижения вычислительных требований, а не на основании проведенного сравнения точности.')
 page('1 ОБЗОРНАЯ ЧАСТЬ')
-h('1.2 Выбранная модель и ограничения', 2)
+h('1.2.1 Выбранная модель и ограничения', 3)
 p('Модель cointegrated/rubert-tiny-sentiment-balanced опубликована в Hugging Face и дообучена автором для классификации коротких русскоязычных текстов на negative, neutral и positive. По официальной карточке использована коллекция датасетов анализа тональности Сметанина с приведением к трём классам и балансировкой источников и классов [1].')
 p('Приложение использует AutoTokenizer и AutoModelForSequenceClassification. Токенизатор преобразует текст в входные тензоры и ограничивает длину до 512 токенов. В режиме inference_mode вычисляются логиты; sigmoid и выбор максимального значения следуют примеру в карточке модели. Оценки классов не обязаны суммироваться в единицу. Значение score не является оценкой здоровья и не доказывает корректность вывода.')
 p('Положительная эмоциональная окраска может сопровождать чрезмерную нагрузку, а слово «тяжело» не всегда означает недовольство. Поэтому модель анализирует именно тональность текста, а не утомление или вероятность травмы. В Colab подготовлен небольшой авторский набор примеров для ручного сопоставления предсказанных и ожидаемых классов; он не заменяет независимую проверку качества на спортивных заметках.')
@@ -123,22 +127,39 @@ p('Публичный репозиторий: https://github.com/LuchinMaxim/fit
 p('Автор проекта — Лучин Максим Денисович, группа ИИНм-1-26. Руководитель — Хамитов Ренат Минзашарифович. Разработка организована через Git: изменения исходного кода, тестов и документации сохраняются отдельными коммитами в публичном репозитории LuchinMaxim/fittrack-ai.')
 h('3.2 Тестирование системы', 2)
 p('Автоматические тесты охватывают расчет силового объема и 1ПМ, недельную агрегацию, операции SQLite, статистику для более чем 100 записей, валидацию текста и нечисловых значений, API и интерфейс. Streamlit AppTest проверяет инструкцию, демоданные, сохранение, фильтр, удаление и разделение посетителей. На последнем подтвержденном прогоне выполнены 22 теста.')
-p('Тесты модели с подставным классификатором проверяют программный контракт, но не качество нейросети. Настоящий локальный инференс выполнен отдельно: положительная заметка дала source=huggingface. Colab-ноутбук позволяет воспроизвести загрузку весов и проверить несколько русскоязычных примеров без локальной установки.')
+p('Тесты модели с подставным классификатором проверяют программный контракт, но не качество нейросети. Реальный инференс проверен локально, отдельным шагом GitHub Actions и через облачный API Render. В каждом случае проверяется source=huggingface. Colab-ноутбук содержит локально полученные результаты шести примеров и позволяет воспроизвести запуск в Google Colab. Выполнение в личном аккаунте Google не подменяется локальным запуском.')
 h('3.3 Непрерывная интеграция', 2)
-p('Файл .github/workflows/tests.yml запускается при push и pull_request в main. CI устанавливает Python и зависимости, проверяет критические синтаксические ошибки flake8 и выполняет pytest. В CI загрузка весов отключена, поэтому сетевой сбой Hugging Face не влияет на unit-тесты. Отдельная демонстрация модели необходима дополнительно к зелёному CI.')
+p('Файл .github/workflows/tests.yml запускается при push и pull_request в main. CI устанавливает CPU-only PyTorch и общие зависимости, запускает flake8 и 22 теста pytest. В unit-тестах загрузка весов отключена. Затем отдельный шаг Verify real pretrained CPU inference включает модель, получает реальный ответ и требует source=huggingface. Такой запуск успешно выполнен для коммита b79ebbb; результаты доступны в GitHub Actions. Проверка Colab остаётся отдельной контрольной точкой.')
 page('3 ОРГАНИЗАЦИЯ РАЗРАБОТКИ И ТЕСТИРОВАНИЯ')
 h('3.4 Развертывание приложения в облаке', 2)
 p('Web: https://fittrack-ai-6c7ekxfbwetyiarrkanclg.streamlit.app/. API: https://fittrack-ai-api.onrender.com/. Swagger: https://fittrack-ai-api.onrender.com/docs. Облачные сервисы связаны с репозиторием GitHub. render.yaml описывает Python-сервис, сборку, команду uvicorn и health check.')
-p('В конфигурацию Render добавлен autoDeployTrigger: checksPass. Согласно документации Render [6], он задает deploy после успешных проверок. Для уже созданного сервиса требуется синхронизировать Blueprint или подтвердить соответствующую настройку в панели. Наличие YAML в репозитории само по себе не доказывает, что действующий сервис применил этот параметр.')
-p('На момент подготовки материала облачный ML-запуск требует повторной проверки: предыдущая подтвержденная проверка Render вернула fallback, а новый запрос не завершился в пределах клиентского таймаута. Поэтому в отчете не утверждается, что нейросетевая часть в облаке уже подтверждена. Для приёмки требуется ответ source=huggingface через Web или API.')
+p('Конфигурация Render содержит autoDeployTrigger: checksPass для запуска deploy после успешных проверок [6]. Сборка выполняется командой bash tools/render_build.sh: сначала устанавливается PyTorch 2.6.0+cpu из официального индекса, затем общие зависимости. Наличие CPU-сборки проверяется по torch.version.cuda is None. В панели Render подтверждён успешный deploy b79ebbb с триггером Auto-Deploy. Проверка блокировки deploy при намеренно сломанном CI отдельно не выполнялась.')
+p('После перехода на CPU-only сборку облачный ML-инференс подтвержден запросами к /analyze-note. Все три демонстрационных ответа содержат source=huggingface и имя cointegrated/rubert-tiny-sentiment-balanced. Endpoint /model-status вернул phase=ready, ready=true и last_error_type=null. Первый подтвержденный запрос с загрузкой занял около 41 секунды; последующие запросы выполнялись менее секунды. Холодный старт облачного экземпляра может увеличить задержку.')
+doc.add_page_break()
 h('3.5 Примеры проверки приложения', 2)
 p('Проверочный сценарий: загрузить демоданные, сохранить приседания 3 × 8 × 60, получить объем 1440 кг и оценку 1ПМ 76 кг; открыть историю, отфильтровать упражнение, выгрузить CSV, проверить удаление записи. Отдельно восстановить выгрузку в новой сессии. API проверяется через Swagger запросами /health, /trainings, /statistics, /analytics и /analyze-note.')
-p('Положительный текст «Отличная тренировка, я доволен результатом» и отрицательный текст «Все плохо, я очень разочарован» используются для демонстрации тональности. Следует показывать сам ответ модели, а не заранее обещанный класс. Нейтральные и смешанные спортивные заметки могут вызывать ошибки, которые необходимо обсудить на защите.')
+p('Проверка облачного ML выполнена повторно 14.12.2026. Точные запросы, ответы и время сохранены в docs/cloud_verification.json. Ниже приведены фактические результаты. Значения score относятся к выбранному классу и не оценивают здоровье пользователя.')
+results = doc.add_table(rows=1, cols=4)
+results.style = 'Table Grid'
+for cell, value in zip(results.rows[0].cells, ['Заметка', 'Класс', 'Score', 'Время, с']):
+    cell.text=value
+for row in cloud['examples']:
+    cells=results.add_row().cells
+    for cell,value in zip(cells,[row['text'], row['response']['label'], f"{row['response']['score']:.4f}",f"{row['elapsed_seconds']:.3f}"]):
+        cell.text=value
+for row in results.rows:
+    for cell in row.cells:
+        for para in cell.paragraphs:
+            para.paragraph_format.line_spacing=1
+            para.paragraph_format.space_after=Pt(4)
+            for run in para.runs: run.font.size=Pt(11)
+p('Во всех строках source=huggingface. Три выбранных примера демонстрируют техническую работоспособность сервиса, но не доказывают точность на независимой спортивной выборке. При смешанной эмоциональной окраске и специальных спортивных выражениях возможны ошибки. Резервный режим по ключевым словам не использовался в этих ответах.')
+p('Пример структуры успешного ответа: {"label":"NEGATIVE","score":0.8702,"source":"huggingface","model_name":"cointegrated/rubert-tiny-sentiment-balanced"}. Содержимое ответа получено через опубликованный API, а не локально с подставным классификатором.')
 page('ЗАКЛЮЧЕНИЕ')
 p('Разработан прототип FitTrack AI, объединяющий учет упражнений, анализ числовых показателей и ML-классификацию пользовательских заметок. Реализованы Streamlit, FastAPI, SQLite, аналитика, CSV, автоматические тесты и GitHub Actions. Подготовлены конфигурация Render и переносимый Colab-ноутбук.')
 p('Работа связана с темой разработки информационной системы учета и анализа данных тренировок пользователей. Применение готовой нейросети обосновано для текстовой части данных; числовые показатели вычисляются прозрачными формулами. Разделение этих механизмов позволяет корректно объяснить роль машинного обучения.')
-p('Для завершения технической проверки необходимо выполнить и сохранить Colab-демонстрацию, подтвердить облачный ML-инференс и применение ограничения deploy после CI. Дальнейшее развитие включает постоянную БД, аккаунты, связанный клиент API и оценку качества модели на отдельной выборке тренировочных заметок.')
-h('СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ')
+p('Техническая проверка подтвердила доступ к предварительно обученной модели в облаке: Render вернул три результата с source=huggingface, а GitHub Actions выполнил unit-тесты и реальный CPU-инференс. Colab-ноутбук опубликован с локально полученными результатами; для соответствующей контрольной точки его необходимо выполнить и сохранить в Google Colab. Дальнейшее развитие включает постоянную БД, аккаунты, связанный клиент API и оценку качества модели на отдельной выборке тренировочных заметок.')
+page('СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ')
 sources = [
     'Карточка модели cointegrated/rubert-tiny-sentiment-balanced. URL: https://huggingface.co/cointegrated/rubert-tiny-sentiment-balanced',
     'Streamlit Documentation. URL: https://docs.streamlit.io/',
@@ -153,9 +174,12 @@ for i, source in enumerate(sources, 1):
     para.alignment=WD_ALIGN_PARAGRAPH.LEFT
 page('ПРИЛОЖЕНИЕ 1 КЛЮЧЕВЫЕ ФРАГМЕНТЫ КОДА')
 p('Полный код опубликован на GitHub. Ниже приведены сокращённые фрагменты без вспомогательных обработчиков.')
-for file, start, end in [('src/fittrack_ai/calculations.py',17,23),('src/fittrack_ai/model_service.py',22,36)]:
+for file, function in [('src/fittrack_ai/calculations.py','training_volume'),('src/fittrack_ai/model_service.py','classify')]:
     p(file).runs[0].bold=True
-    lines=(ROOT/file).read_text(encoding='utf-8-sig').splitlines()[start:end]
+    source=(ROOT/file).read_text(encoding='utf-8-sig')
+    node=next(node for node in ast.walk(ast.parse(source)) if isinstance(node,ast.FunctionDef) and node.name == function)
+    lines=source.splitlines()[node.lineno-1:node.end_lineno]
+    lines=textwrap.dedent('\n'.join(lines)).splitlines()
     lines=[segment for line in lines for segment in (textwrap.wrap(line, width=85, subsequent_indent='    ', replace_whitespace=False) or [''])]
     for line in lines:
         para=doc.add_paragraph(line)

@@ -27,7 +27,7 @@ python -m pytest -q
 
 Готовая cointegrated/rubert-tiny-sentiment-balanced, три класса: negative, neutral, positive. Собственного обучения нет. Реальное локальное выполнение шести примеров сохранено в docs/model_examples_results.csv и ноутбуке. Это маленькая авторская выборка, не независимая оценка точности. source=huggingface означает ML-вывод. source=fallback, model_name=keyword-heuristic, score=null означают резервные правила.
 
-Переменные: FITTRACK_MODEL=cointegrated/rubert-tiny-sentiment-balanced, FITTRACK_LOAD_MODEL=true. Успешный health check не доказывает загрузку весов. Облачный ML на текущей проверке не подтвержден; требуется успешный /analyze-note с source=huggingface.
+Переменные: FITTRACK_MODEL=cointegrated/rubert-tiny-sentiment-balanced, FITTRACK_LOAD_MODEL=true. Успешный health check не доказывает загрузку весов. Облачный ML подтверждён 14.12.2026: три POST /analyze-note вернули source=huggingface, а /model-status — ready=true. Реальные ответы и задержки: [docs/cloud_verification.json](docs/cloud_verification.json). Первый запуск с загрузкой занимал около 41 секунды; повторные запросы при проверке — менее секунды.
 
 ## Структура
 
@@ -35,7 +35,7 @@ app.py — Streamlit; src/fittrack_ai — API, модели, хранение и
 
 ## CI и deploy
 
-GitHub Actions выполняет flake8 и pytest при push и pull request в main. В render.yaml задан autoDeployTrigger: checksPass по документации https://render.com/docs/blueprint-spec. Для существующего сервиса подтвердите применение Blueprint в Render. На этапе CI веса не скачиваются.
+GitHub Actions выполняет flake8 и pytest при push и pull request в main. В render.yaml задан autoDeployTrigger: checksPass по документации https://render.com/docs/blueprint-spec. Для существующего сервиса подтвердите применение Blueprint в Render. Unit-тесты не скачивают веса; отдельный шаг Verify real pretrained CPU inference скачивает готовую модель и требует source=huggingface. Тот же tools/render_build.sh устанавливает PyTorch 2.6.0+cpu для Render и GitHub Actions.
 
 ## Ограничения
 

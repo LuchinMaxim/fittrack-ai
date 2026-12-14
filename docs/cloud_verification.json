@@ -1,0 +1,49 @@
+{
+  "checked_at_utc": "2026-12-14T01:20:41.187525+00:00",
+  "base_url": "https://fittrack-ai-api.onrender.com",
+  "health": {
+    "status": "ok"
+  },
+  "examples": [
+    {
+      "text": "Отличная тренировка, я доволен результатом",
+      "expected_label": "POSITIVE",
+      "response": {
+        "label": "POSITIVE",
+        "score": 0.8718,
+        "source": "huggingface",
+        "model_name": "cointegrated/rubert-tiny-sentiment-balanced"
+      },
+      "elapsed_seconds": 0.485
+    },
+    {
+      "text": "Всё плохо, я очень разочарован",
+      "expected_label": "NEGATIVE",
+      "response": {
+        "label": "NEGATIVE",
+        "score": 0.8702,
+        "source": "huggingface",
+        "model_name": "cointegrated/rubert-tiny-sentiment-balanced"
+      },
+      "elapsed_seconds": 0.297
+    },
+    {
+      "text": "Выполнил три подхода приседаний по восемь повторений",
+      "expected_label": "NEUTRAL",
+      "response": {
+        "label": "NEUTRAL",
+        "score": 0.9534,
+        "source": "huggingface",
+        "model_name": "cointegrated/rubert-tiny-sentiment-balanced"
+      },
+      "elapsed_seconds": 0.296
+    }
+  ],
+  "model_status": {
+    "model_name": "cointegrated/rubert-tiny-sentiment-balanced",
+    "enabled": true,
+    "phase": "ready",
+    "ready": true,
+    "last_error_type": null
+  }
+}

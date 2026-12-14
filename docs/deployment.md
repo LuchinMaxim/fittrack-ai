@@ -1,30 +1,24 @@
 # Развертывание
 
-## Актуальная настройка модели
+## Текущая рабочая конфигурация
 
-В новом релизе используется `FITTRACK_MODEL=cointegrated/rubert-tiny-sentiment-balanced` и `FITTRACK_LOAD_MODEL=true`. Проверьте эти значения в Render Environment: ручной deploy кода не всегда изменяет переменные ранее созданного сервиса. Ниже описание отключения большой модели относится к предыдущей версии. После deploy проверяйте `/analyze-note`: успешный ML-ответ содержит `source: huggingface`. Fallback не считается выполнением требования о предварительно обученной модели.
+Модель cointegrated/rubert-tiny-sentiment-balanced работает на CPU. Переменные Render: FITTRACK_MODEL=cointegrated/rubert-tiny-sentiment-balanced, FITTRACK_LOAD_MODEL=true. Build Command: bash tools/render_build.sh. Скрипт устанавливает PyTorch 2.6.0+cpu из официального индекса, затем общие зависимости и проверяет отсутствие CUDA в сборке.
 
-## Быстрая проверка API в Docker
+Start Command: uvicorn src.fittrack_ai.api:app --host 0.0.0.0 --port $PORT.
 
-```powershell
-docker build -t fittrack-ai .
-docker run --rm -p 8000:8000 fittrack-ai
-```
+В render.yaml указан autoDeployTrigger: checksPass. Существующий Blueprint нужно синхронизировать при изменениях настроек; push исходного кода сам по себе не является доказательством изменения Build Command. Deploy b79ebbb и работа облачной модели после него подтверждены.
 
-После запуска откройте `http://localhost:8000/docs`.
+## Проверка
 
-## Облачная платформа
+- https://fittrack-ai-api.onrender.com/health — доступность процесса.
+- https://fittrack-ai-api.onrender.com/model-status — этап загрузки и ready.
+- https://fittrack-ai-api.onrender.com/docs — Swagger.
+- POST /analyze-note с JSON {"text":"Отличная тренировка"} — фактический ML-инференс.
 
-Файл `render.yaml` в корне репозитория содержит готовую конфигурацию Render: Python-сервис, ветку `main`, команду сборки, команду запуска и health check `/health`.
+В успешном ML-ответе source=huggingface. Fallback явно возвращает source=fallback, model_name=keyword-heuristic и score=null. Три успешных облачных ответа сохранены в cloud_verification.json. При холодном старте первый запрос может выполняться существенно дольше повторных.
 
-На бесплатном Render включен `FITTRACK_LOAD_MODEL=false`: контейнер использует быстрый fallback, потому что большая модель Hugging Face может превысить память бесплатного экземпляра. В локальном запуске или на более мощном тарифе переменную можно установить в `true`, тогда будет загружена предварительно обученная модель. В ответе API источник классификации указывается в поле `source`.
+## Docker и хранение
 
-Для учебной демонстрации подойдёт Render, Railway или аналогичная PaaS-платформа. Для API укажите команду запуска:
+Локальная проверка: docker build -t fittrack-ai . и docker run --rm -p 8000:8000 fittrack-ai. Dockerfile использует общие зависимости; CPU-настройка Render выполняется отдельным build-скриптом.
 
-```text
-uvicorn src.fittrack_ai.api:app --host 0.0.0.0 --port $PORT
-```
-
-Подключите GitHub-репозиторий и включите автоматический deploy только после успешного workflow `Tests`. Streamlit-интерфейс можно разместить отдельно на Streamlit Community Cloud командой `streamlit run app.py`.
-
-SQLite сохраняет данные локально в контейнере, поэтому для постоянного хранения в публичном облаке потребуется PostgreSQL или облачное хранилище. Для текущего учебного прототипа SQLite подходит для демонстрации.
+Web: https://fittrack-ai-6c7ekxfbwetyiarrkanclg.streamlit.app/. Web-сессия и публичный API имеют разные SQLite-хранилища. Постоянство данных после перезапуска не гарантируется; для постоянного многопользовательского сервиса потребуется отдельная БД и авторизация.
