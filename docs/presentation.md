@@ -24,7 +24,7 @@ Hugging Face Transformers, `blanchefort/rubert-base-cased-sentiment`, вход �
 
 ## Слайд 6. API и репозиторий
 
-Показать `/docs`, структуру GitHub-репозитория, README и распределение ролей команды.
+Показать `/docs`, структуру GitHub-репозитория, README и организацию разработки и историю изменений.
 
 ## Слайд 7. Тесты и CI
 

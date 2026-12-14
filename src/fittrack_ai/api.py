@@ -20,6 +20,11 @@ def create_app(
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
+    @application.get('/model-status')
+    def model_status() -> dict:
+        """Model state only; this endpoint does not trigger weight loading."""
+        return analyzer.status()
+
     @application.get("/")
     def root() -> dict[str, str]:
         return {
